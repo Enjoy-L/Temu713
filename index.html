@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="中文跨境电商产品成本核算与历史成本数据库原型" />
+  <title>跨境成本台账</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark">C</div>
+        <div>
+          <p class="eyebrow">CROSS-BORDER COST DESK</p>
+          <h1>跨境成本台账</h1>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="storage-pill"><span class="status-dot"></span>本机 IndexedDB 已启用</span>
+        <button class="ghost-button" id="resetSettingsBtn" type="button">恢复示例参数</button>
+      </div>
+    </header>
+
+    <nav class="tabbar" aria-label="主导航">
+      <button class="tab-button active" data-tab="calculator" type="button">成本计算</button>
+      <button class="tab-button" data-tab="database" type="button">成本数据库 <span class="tab-count" id="recordCount">0</span></button>
+      <button class="tab-button" data-tab="import" type="button">导入 / 导出</button>
+    </nav>
+
+    <main>
+      <section class="tab-panel active" id="calculatorPanel">
+        <div class="page-intro">
+          <div>
+            <p class="eyebrow">NEW COST RECORD</p>
+            <h2>记录一条新的产品成本</h2>
+            <p class="muted">本次参数只会锁定到新记录。已经保存的历史批次不会被重新计算。</p>
+          </div>
+          <button class="secondary-button" id="fillSampleBtn" type="button">填入样例数据</button>
+        </div>
+
+        <div class="calculator-layout">
+          <aside class="card settings-card">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">CURRENT PARAMETERS</p>
+                <h3>当前核算参数</h3>
+              </div>
+              <span class="soft-badge">仅影响新记录</span>
+            </div>
+            <div class="form-grid one-column">
+              <label>人民币兑美元 <span>RMB / USD</span><input id="exchangeRate" type="number" min="0.0001" step="0.0001" value="7.2" /></label>
+              <label>国内体积单价 <span>RMB / m³</span><input id="domesticVolumeRate" type="number" min="0" step="0.01" value="220" /></label>
+              <label>头程单价 <span>RMB / kg</span><input id="firstMileRate" type="number" min="0" step="0.01" value="18" /></label>
+              <label>售后预留率 <span>% of USD formula base</span><input id="afterSalesRate" type="number" min="0" max="100" step="0.1" value="12" /></label>
+              <label>美元进位基数 <span>USD</span><input id="usdIncrement" type="number" min="0.01" step="0.01" value="0.1" /></label>
+            </div>
+            <div class="formula-note">
+              <strong>计算口径</strong>
+              <p>售后预留成本按“采购价 USD + 国内运费 USD + 头程 USD + 海外仓 USD”乘以 12%（可编辑）计算。最终美元成本再加上尾程费，并按进位基数向上取整。</p>
+            </div>
+          </aside>
+
+          <div class="card form-card">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">PRODUCT INPUT</p>
+                <h3>产品与物流数据</h3>
+              </div>
+              <span class="locked-note">保存后参数自动锁定</span>
+            </div>
+            <div class="form-grid three-column">
+              <label>产品名 <span class="required">必填</span><input id="productName" data-product-field type="text" placeholder="例如：可视挖耳勺 Y18" /></label>
+              <label>SKU <span class="required">必填</span><input id="sku" data-product-field type="text" placeholder="例如：Y18-WH" /></label>
+              <label>供应商<input id="supplier" data-product-field type="text" placeholder="供应商名称" /></label>
+              <label>采购价 <span>RMB</span><input id="purchaseRmb" data-product-field type="number" min="0" step="0.01" placeholder="0.00" /></label>
+              <label>包装长 <span>cm</span><input id="lengthCm" data-product-field type="number" min="0" step="0.1" placeholder="0" /></label>
+              <label>包装宽 <span>cm</span><input id="widthCm" data-product-field type="number" min="0" step="0.1" placeholder="0" /></label>
+              <label>包装高 <span>cm</span><input id="heightCm" data-product-field type="number" min="0" step="0.1" placeholder="0" /></label>
+              <label>单件重量 <span>g</span><input id="weightG" data-product-field type="number" min="0" step="0.1" placeholder="0" /></label>
+              <label>海外仓操作 / 上架费 <span>USD</span><input id="overseasFeeUsd" data-product-field type="number" min="0" step="0.01" placeholder="0.00" /></label>
+              <label>尾程费 <span>USD</span><input id="lastMileUsd" data-product-field type="number" min="0" step="0.01" placeholder="0.00" /></label>
+              <label>售价 <span>USD</span><input id="salePriceUsd" data-product-field type="number" min="0" step="0.01" placeholder="0.00" /></label>
+            </div>
+
+            <div class="calculation-section">
+              <div class="section-label">实时计算结果</div>
+              <div class="metric-grid">
+                <div class="metric"><span>国内运费</span><strong id="domesticRmbOut">$0.00</strong><small>USD</small></div>
+                <div class="metric"><span>头程</span><strong id="firstMileRmbOut">$0.00</strong><small>USD</small></div>
+                <div class="metric"><span>售后预留成本</span><strong id="afterSalesRmbOut">$0.00</strong><small>USD · 按 12%</small></div>
+                <div class="metric emphasis"><span>成本总计（USD）</span><strong id="rmbTotalOut">$0.00</strong><small>含采购、国内、头程、海外仓、售后、尾程</small></div>
+                <div class="metric emphasis"><span>美元成本（进位后）</span><strong id="usdCostOut">$0.00</strong><small>按美元进位基数</small></div>
+                <div class="metric"><span>利润</span><strong id="profitOut">$0.00</strong><small id="marginOut">利润率 0.0%</small></div>
+              </div>
+              <div class="calculation-line"><span>人民币成本换算</span><strong id="rmbToUsdOut">¥0.00 ÷ 7.20 = $0.00</strong></div>
+              <div class="calculation-line"><span>美元费用小计</span><strong id="usdFeesOut">$0.00</strong></div>
+            </div>
+            <div class="form-actions">
+              <p class="muted">保存动作会把当前参数、输入值和计算结果写入本机数据库。</p>
+              <button class="primary-button" id="saveRecordBtn" type="button">保存成本记录</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="databasePanel">
+        <div class="page-intro">
+          <div>
+            <p class="eyebrow">COST DATABASE</p>
+            <h2>成本记录与历史批次</h2>
+            <p class="muted">同一 SKU 可以保留多个批次。列表中的参数状态来自每条记录自身。</p>
+          </div>
+          <div class="inline-actions">
+            <button class="secondary-button" id="exportCsvBtn" type="button">导出 CSV</button>
+            <button class="secondary-button" id="exportXlsxBtn" type="button">导出 XLSX</button>
+          </div>
+        </div>
+        <div class="card database-card">
+          <div class="toolbar">
+            <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="搜索产品名、SKU、供应商" /></label>
+            <label class="compact-field">SKU<select id="skuFilter"><option value="">全部 SKU</option></select></label>
+            <label class="compact-field">供应商<select id="supplierFilter"><option value="">全部供应商</option></select></label>
+            <span class="result-summary" id="resultSummary">0 条记录</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>产品 / SKU</th><th>供应商</th><th>成本（USD）</th><th>美元成本（进位后）</th><th>售价 / 利润</th><th>参数状态</th><th>记录时间</th><th></th></tr></thead>
+              <tbody id="recordsBody"><tr><td colspan="8" class="empty-state">还没有保存记录，先在“成本计算”中保存一条。</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="importPanel">
+        <div class="page-intro">
+          <div>
+            <p class="eyebrow">IMPORT & BACKUP</p>
+            <h2>导入旧数据，备份当前台账</h2>
+            <p class="muted">导入会保留源表中的历史数值，不会套用当前参数重新计算。</p>
+          </div>
+          <button class="secondary-button" id="downloadTemplateBtn" type="button">下载导入模板</button>
+        </div>
+        <div class="import-layout">
+          <div class="card import-card">
+            <div class="card-heading"><div><p class="eyebrow">STEP 01</p><h3>选择 CSV 或 XLSX</h3></div></div>
+            <label class="file-drop" for="importFile"><span class="upload-icon">↑</span><strong>点击选择文件</strong><small>支持 .csv、.xlsx，建议先下载模板</small><input id="importFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></label>
+            <div class="import-options">
+              <label>重复 SKU 处理<select id="duplicatePolicy"><option value="add">新增历史记录（默认）</option><option value="skip">跳过已存在 SKU</option></select></label>
+            </div>
+            <div class="validation-summary" id="validationSummary">等待选择文件</div>
+          </div>
+          <div class="card mapping-card">
+            <div class="card-heading"><div><p class="eyebrow">STEP 02</p><h3>列映射与预览</h3></div><button class="primary-button small" id="importRecordsBtn" type="button" disabled>导入有效记录</button></div>
+            <div id="mappingEmpty" class="empty-import">选择文件后，这里会显示可编辑的列映射和前几行预览。</div>
+            <div id="mappingContent" class="mapping-content hidden"></div>
+          </div>
+        </div>
+        <div class="card data-note-card">
+          <div class="note-icon">i</div>
+          <div><strong>历史参数缺失会被明确标记</strong><p>如果源表没有历史汇率、头程单价等字段，记录会显示“历史导入 / 参数未知”，并保留源表已有的原始成本数值。</p></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer"><span>跨境成本台账 · 本地原型</span><span>浏览器 IndexedDB 持久化 · 定期导出备份</span></footer>
+  </div>
+
+  <dialog id="detailDialog" class="detail-dialog"><div class="dialog-header"><div><p class="eyebrow">RECORD DETAIL</p><h3 id="detailTitle">成本详情</h3></div><button class="icon-button" id="closeDialogBtn" type="button" aria-label="关闭">×</button></div><div id="detailContent"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
